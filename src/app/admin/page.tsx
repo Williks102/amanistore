@@ -30,6 +30,8 @@ import Image from 'next/image';
 import type { Shoe, Category, Collection, Order, OrderStatus, PromoCode, ContactMessage, Attribute } from '@/lib/types';
 import { emptyOptionsForm, parseOptionsForm, STARTER_ATTRIBUTES, type OptionsFormState } from '@/lib/option-form';
 import { AdminPromoList } from '@/components/admin/AdminPromoList';
+import { AdminCollectionList } from '@/components/admin/AdminCollectionList';
+import { EditCollectionDialog } from '@/components/admin/EditCollectionDialog';
 import { AttributesView } from '@/components/admin/AttributesView';
 import { ProductOptionsEditor } from '@/components/admin/ProductOptionsEditor';
 import { duplicateNames, productIssues } from '@/lib/product-validation';
@@ -40,7 +42,7 @@ import {
     updatePromoCode, deletePromoCode, createCategory, deleteCategory, createCollection, 
     deleteCollection, getOrderByCodeForValidation, validateOrderDelivery, getMyRoles,
     getContactMessages, deleteContactMessage, previewColorNormalization, applyColorNormalization,
-    getAttributes, createAttribute
+    getAttributes, createAttribute, setCollectionFeatured
 } from '@/app/actions';
 import { getIdToken } from '@/lib/get-id-token';
 import { RoleGate } from '@/components/RoleGate';
@@ -130,6 +132,8 @@ const AdminPage = () => {
   const [newCollectionName, setNewCollectionName] = useState('');
   const [newCollectionImageFile, setNewCollectionImageFile] = useState<File | null>(null);
   const [newCollectionCategoryIds, setNewCollectionCategoryIds] = useState<string[]>([]);
+  const [newCollectionOnHome, setNewCollectionOnHome] = useState(false);
+  const [editingCollection, setEditingCollection] = useState<Collection | null>(null);
   const [newPromoCode, setNewPromoCode] = useState('');
   const [newPromoDiscountType, setNewPromoDiscountType] = useState<'percentage' | 'fixed'>('percentage');
   const [newPromoValue, setNewPromoValue] = useState(0);
@@ -291,17 +295,28 @@ const AdminPage = () => {
           setIsSubmitting(false);
           return;
       }
-      const result = await createCollection(await getIdToken(), { name: newCollectionName, imageUrl: uploadResult.secure_url, categoryIds: newCollectionCategoryIds });
+      const result = await createCollection(await getIdToken(), { name: newCollectionName, imageUrl: uploadResult.secure_url, categoryIds: newCollectionCategoryIds, ...(newCollectionOnHome ? { featured: true } : {}) });
        if (result.success) {
           toast({ title: 'Succès', description: 'Collection créée.'});
           setNewCollectionName('');
           setNewCollectionImageFile(null);
           setNewCollectionCategoryIds([]);
+          setNewCollectionOnHome(false);
           fetchData();
       } else {
           toast({ title: 'Erreur', description: result.error, variant: 'destructive' });
       }
       setIsSubmitting(false);
+  }
+
+    const handleToggleCollectionHome = async (collection: Collection) => {
+      const result = await setCollectionFeatured(await getIdToken(), collection.id, !collection.featured);
+      if (result.success) {
+          toast({ title: collection.featured ? 'Retirée de l’accueil' : 'Mise à l’accueil', description: collection.name });
+          fetchData();
+      } else {
+          toast({ title: 'Impossible', description: result.error, variant: 'destructive' });
+      }
   }
 
     const handleDeleteCollection = async (collectionId: string) => {
@@ -652,6 +667,10 @@ const AdminPage = () => {
                                 <Label htmlFor="cat-image">Image</Label>
                                 <Input id="cat-image" type="file" accept="image/*" onChange={e => setNewCategoryImageFile(e.target.files ? e.target.files[0] : null)} required />
                             </div>
+                            <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-primary/30 bg-primary/10 px-3 text-sm font-medium">
+                                <input type="checkbox" className="h-5 w-5 accent-primary" checked={newCollectionOnHome} onChange={(e) => setNewCollectionOnHome(e.target.checked)} />
+                                À l&apos;accueil: dans la grande bande (4 au maximum)
+                            </label>
                             <Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="h-4 w-4 animate-spin"/> : 'Créer'}</Button>
                         </form>
                     </CardContent>
@@ -659,96 +678,7 @@ const AdminPage = () => {
                  <Card>
                     <CardHeader><CardTitle>Catégories existantes</CardTitle></CardHeader>
                     <CardContent>
-                         <Table>
-                            <TableHeader><TableRow><TableHead>Nom</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-                            <TableBody>
-                                {categories.map(cat => (
-                                    <TableRow key={cat.id}>
-                                        <TableCell className="font-medium">{cat.name}</TableCell>
-                                        <TableCell className="text-right">
-                                            <AlertDialog>
-                                              <AlertDialogTrigger asChild><Button variant="ghost" size="icon" aria-label={`Supprimer la catégorie ${cat.name}`}><Trash2 className="h-4 w-4 text-destructive" /></Button></AlertDialogTrigger>
-                                              <AlertDialogContent>
-                                                <AlertDialogHeader><AlertDialogTitle>Êtes-vous sûr?</AlertDialogTitle><AlertDialogDescription>La suppression d'une catégorie est irréversible.</AlertDialogDescription></AlertDialogHeader>
-                                                <AlertDialogFooter>
-                                                  <AlertDialogCancel>Annuler</AlertDialogCancel>
-                                                  <AlertDialogAction onClick={() => handleDeleteCategory(cat.id)}>Supprimer</AlertDialogAction>
-                                                </AlertDialogFooter>
-                                              </AlertDialogContent>
-                                            </AlertDialog>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                        {categories.length === 0 && <EmptyState title="Aucune catégorie" hint="Ajoutez-en une avec le formulaire." />}
-                    </CardContent>
-                </Card>
-            </div>
-        );
-
-      case 'collections':
-        return (
-             <div className="grid md:grid-cols-2 gap-6">
-                <Card>
-                    <CardHeader><CardTitle>Créer une collection</CardTitle></CardHeader>
-                    <CardContent>
-                        <form onSubmit={handleCreateCollection} className="space-y-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="col-name">Nom de la collection</Label>
-                                <Input id="col-name" value={newCollectionName} onChange={e => setNewCollectionName(e.target.value)} required />
-                            </div>
-                             <div className="space-y-2">
-                                <Label htmlFor="col-image">Image</Label>
-                                <Input id="col-image" type="file" accept="image/*" onChange={e => setNewCollectionImageFile(e.target.files ? e.target.files[0] : null)} required />
-                            </div>
-                             <div className="space-y-2">
-                                <Label>Associer à des catégories (optionnel)</Label>
-                                <div className="space-y-2 rounded-md border p-4 max-h-48 overflow-y-auto">
-                                    {categories.map((cat) => (
-                                        <div key={cat.id} className="flex items-center space-x-2">
-                                            <Checkbox id={`coll-cat-${cat.id}`} 
-                                                checked={newCollectionCategoryIds.includes(cat.id)} 
-                                                onCheckedChange={checked => { 
-                                                    return checked 
-                                                        ? setNewCollectionCategoryIds([...newCollectionCategoryIds, cat.id]) 
-                                                        : setNewCollectionCategoryIds(newCollectionCategoryIds.filter(id => id !== cat.id)) 
-                                                }} />
-                                            <Label htmlFor={`coll-cat-${cat.id}`} className="font-normal">{cat.name}</Label>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                            <Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="h-4 w-4 animate-spin"/> : 'Créer'}</Button>
-                        </form>
-                    </CardContent>
-                </Card>
-                 <Card>
-                    <CardHeader><CardTitle>Collections existantes</CardTitle></CardHeader>
-                    <CardContent>
-                         <Table>
-                            <TableHeader><TableRow><TableHead>Nom</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-                            <TableBody>
-                                {collections.map(col => (
-                                    <TableRow key={col.id}>
-                                        <TableCell className="font-medium">{col.name}</TableCell>
-                                        <TableCell className="text-right">
-                                            <AlertDialog>
-                                              <AlertDialogTrigger asChild><Button variant="ghost" size="icon" aria-label={`Supprimer la collection ${col.name}`}><Trash2 className="h-4 w-4 text-destructive" /></Button></AlertDialogTrigger>
-                                              <AlertDialogContent>
-                                                <AlertDialogHeader><AlertDialogTitle>Êtes-vous sûr?</AlertDialogTitle><AlertDialogDescription>La suppression d'une collection est irréversible.</AlertDialogDescription></AlertDialogHeader>
-                                                <AlertDialogFooter>
-                                                  <AlertDialogCancel>Annuler</AlertDialogCancel>
-                                                  <AlertDialogAction onClick={() => handleDeleteCollection(col.id)}>Supprimer</AlertDialogAction>
-                                                </AlertDialogFooter>
-                                              </AlertDialogContent>
-                                            </AlertDialog>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                        {collections.length === 0 && <EmptyState title="Aucune collection" hint="Ajoutez-en une avec le formulaire." />}
+                         <AdminCollectionList collections={collections} categories={categories} onToggleHome={handleToggleCollectionHome} onEdit={setEditingCollection} onDelete={handleDeleteCollection} />
                     </CardContent>
                 </Card>
             </div>
@@ -1056,6 +986,7 @@ const AdminPage = () => {
           {renderContent()}
         </main>
       </div>
+      <EditCollectionDialog collection={editingCollection} categories={categories} onClose={() => setEditingCollection(null)} onSaved={fetchData} />
       <OrderDetailDialog
         order={orders.find((o) => o.id === openOrderId) ?? null}
         onClose={() => setOpenOrderId(null)}

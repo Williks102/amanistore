@@ -9,6 +9,8 @@ import ShoeShowcase from '@/components/ShoeShowcase';
 import { HomeHero } from '@/components/HomeHero';
 import { TrustStrip } from '@/components/TrustStrip';
 import { TileGrid, type Tile } from '@/components/TileGrid';
+import { CategoryBand } from '@/components/CategoryBand';
+import { chooseHomeBand, pickHeroImage } from '@/lib/home-tiles';
 import { SectionTitle } from '@/components/SectionTitle';
 import { AnimatedSection } from '@/components/AnimatedSection';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -61,8 +63,8 @@ export default function Home() {
 
   const newArrivals = useMemo(() => shoes.slice(0, 6), [shoes]);
   const featured = useMemo(() => shoes.filter((shoe) => shoe.featured).slice(0, 6), [shoes]);
-  // Le hero montre les coups de cœur s'il y en a, sinon les dernières nouveautés.
-  const heroShoes = useMemo(() => (featured.length > 0 ? featured.slice(0, 3) : shoes.slice(0, 3)), [featured, shoes]);
+  // Le héros montre la photo d'un coup de cœur s'il y en a, sinon celle de la dernière nouveauté.
+  const heroImage = useMemo(() => pickHeroImage(featured, shoes), [featured, shoes]);
 
   const categoryTiles = useMemo<Tile[]>(
     () =>
@@ -84,8 +86,15 @@ export default function Home() {
         href: `/shop?collection=${collection.id}`,
         imageUrl: collection.imageUrl,
         count: shoes.filter((shoe) => collection.categoryIds.includes(shoe.categoryId)).length,
+        featured: collection.featured === true,
       })).filter((tile) => (tile.count ?? 0) > 0),
     [collections, shoes]
+  );
+
+  // Grande bande sous le héros: les collections mises « à l'accueil » (ex. Chaussures, Sacs, Bijoux), sinon les 3 catégories les mieux fournies.
+  const { band: categoryBand, categoryLinks: otherCategories, collectionLinks } = useMemo(
+    () => chooseHomeBand(categoryTiles, collectionTiles),
+    [categoryTiles, collectionTiles]
   );
 
   const renderSkeleton = (count: number) => (
@@ -107,8 +116,9 @@ export default function Home() {
       {/* La recherche et les filtres sont sur la boutique. */}
       <Header categories={categories} onToggleSidebar={() => router.push('/shop?search=1')} />
       <main className="flex-grow">
-        <HomeHero shoes={heroShoes} loading={loading} />
-        <TrustStrip />
+        <HomeHero image={heroImage} loading={loading} />
+        <CategoryBand tiles={categoryBand} loading={loading} />
+        <div className="pt-6 md:pt-8"><TrustStrip /></div>
 
         <div className="container mx-auto px-4">
           {loadError && !loading && (
@@ -126,20 +136,32 @@ export default function Home() {
             </section>
           </AnimatedSection>
 
-          {showContent && categoryTiles.length > 0 && (
+          {showContent && otherCategories.length > 0 && (
             <AnimatedSection>
               <section id="categories" aria-labelledby="categories-title" className="py-10 md:py-14">
-                <SectionTitle id="categories-title">Catégories</SectionTitle>
-                <TileGrid tiles={categoryTiles} />
+                <SectionTitle id="categories-title">Toutes les catégories</SectionTitle>
+                <ul className="flex flex-wrap gap-2">
+                  {otherCategories.map((tile) => (
+                    <li key={tile.id}>
+                      <Link
+                        href={tile.href}
+                        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-input bg-background px-4 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {tile.name}
+                        <span className="text-muted-foreground">{tile.count}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </section>
             </AnimatedSection>
           )}
 
-          {showContent && collectionTiles.length > 0 && (
+          {showContent && collectionLinks.length > 0 && (
             <AnimatedSection>
               <section id="collections" aria-labelledby="collections-title" className="py-10 md:py-14">
                 <SectionTitle id="collections-title">Collections</SectionTitle>
-                <TileGrid tiles={collectionTiles} />
+                <TileGrid tiles={collectionLinks} />
               </section>
             </AnimatedSection>
           )}

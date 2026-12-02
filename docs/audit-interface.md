@@ -207,3 +207,14 @@ Vérifier à l'œil, sur un vrai téléphone, l'admin et les badges de stock (no
 
 ## Règles à tenir (reprises dans `CLAUDE.md`)
 Mobile d'abord (360 px puis `md`), zones tactiles de 44 px au moins, contraste AA (4,5:1), jamais l'information par la couleur seule, rien d'accessible uniquement au survol, couleurs uniquement par les jetons de `globals.css`, animations de 200 ms au plus et coupées si l'utilisateur réduit les animations, libellé toujours visible au-dessus d'un champ, trois états (chargement, vide, erreur) sur chaque liste.
+
+## Accueil, étape 1: héros plein écran et bande de catégories (décembre 2026)
+Inspiré de la structure d'une boutique de cosmétiques (grand héros photo avec un seul bouton, bande de trois grandes vignettes de catégories), **sans reprendre ses images, textes, logos ni couleurs**.
+- **Héros** (`HomeHero`): photo pleine largeur (coup de cœur, sinon dernière nouveauté), phrase d'accueil en italique (Playfair italique), un seul bouton « Découvrir la boutique », commande WhatsApp en lien discret. Pas de vidéo (poids sur téléphone).
+- **Bande de catégories** (`CategoryBand`, `splitCategoryTiles`): les 3 catégories les mieux fournies en grandes vignettes pleine largeur sous le héros; les autres deviennent des liens rapides « Toutes les catégories ».
+- **Lisibilité**: le texte reste écrit (jamais dans l'image), sur un voile sombre. **Mesuré sur une photo entièrement blanche** (pire cas): 6,58:1 au plus bas, pour 36 textes à 320, 390, 768 et 1280 px. Une première version du voile donnait 3,36:1 (sous la règle AA de 4,5:1): corrigée avant la fusion.
+
+### Accueil, étape 1 (suite): la bande reprend Chaussures, Sacs et Bijoux
+La bande de vignettes (3 à 4) n'est plus seulement « les catégories les plus fournies »: **le propriétaire choisit ses collections « à l'accueil »** (4 au plus: Chaussures, Sacs, Bijoux, Vêtements; case dans Admin > Collections, même principe que le « coup de cœur » d'un produit). Chaque collection regroupe ses catégories (Chaussures = Compensées, Escarpin, Ballerine…; Sacs; Bijoux) et mène à `/shop?collection=…`. **Sans collection choisie, l'ancien comportement reste** (4 catégories les mieux fournies). Les catégories restent toutes accessibles par les liens rapides sous la bande.
+
+Avec 4 vignettes, la bande passe en **2 par ligne sur téléphone** (4 colonnes dès 768 px) pour ne pas allonger la page; une vignette **grandit** si son nom est long (jamais de texte coupé). Contraste mesuré sur photo blanche: 7,81:1 au plus bas (40 textes, 320 à 1280 px). Une collection se **modifie** (nom, image, catégories) depuis Admin > Collections (`updateCollection`).
