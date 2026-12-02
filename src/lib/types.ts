@@ -46,6 +46,8 @@ export type Collection = {
   name: string;
   imageUrl: string;
   categoryIds: string[];
+  /** Affichée dans la grande bande de l'accueil (3 au plus), comme un « coup de cœur » de produit. */
+  featured?: boolean;
 };
 
 export type Shoe = {

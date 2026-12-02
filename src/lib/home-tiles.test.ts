@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickHeroImage, splitCategoryTiles, type HomeTile } from './home-tiles';
+import { chooseHomeBand, pickHeroImage, splitCategoryTiles, type HomeTile } from './home-tiles';
 
 const tile = (id: string, count?: number): HomeTile => ({ id, name: id.toUpperCase(), href: `/shop?category=${id}`, count });
 
@@ -35,5 +35,36 @@ describe('pickHeroImage', () => {
   it('saute les produits sans photo; aucun produit: null', () => {
     expect(pickHeroImage([s('Sans')], [s('Sans2', ''), s('Avec', 'u3')])).toEqual({ url: 'u3', name: 'Avec' });
     expect(pickHeroImage([], [])).toBeNull();
+  });
+});
+
+describe('chooseHomeBand', () => {
+  const cats = [tile('c1', 9), tile('c2', 5), tile('c3', 4), tile('c4', 1)];
+  const col = (id: string, count: number, featured?: boolean): HomeTile => ({ id, name: id, href: `/shop?collection=${id}`, count, featured });
+
+  it('sans collection à l’accueil: les 3 catégories les mieux fournies (comportement précédent)', () => {
+    const r = chooseHomeBand(cats, [col('x', 3)]);
+    expect(r.source).toBe('categories');
+    expect(r.band.map((t) => t.id)).toEqual(['c1', 'c2', 'c3']);
+    expect(r.categoryLinks.map((t) => t.id)).toEqual(['c4']);
+    expect(r.collectionLinks.map((t) => t.id)).toEqual(['x']);
+  });
+  it('collections à l’accueil (Chaussures, Sacs, Bijoux): elles forment la bande', () => {
+    const r = chooseHomeBand(cats, [col('chaussures', 20, true), col('sacs', 6, true), col('bijoux', 4, true), col('ete', 3)]);
+    expect(r.source).toBe('collections');
+    expect(r.band.map((t) => t.id)).toEqual(['chaussures', 'sacs', 'bijoux']);
+    expect(r.collectionLinks.map((t) => t.id)).toEqual(['ete']);      // pas de doublon avec la bande
+    expect(r.categoryLinks.map((t) => t.id)).toEqual(['c1', 'c2', 'c3', 'c4']); // toutes les catégories restent accessibles
+  });
+  it('une collection à l’accueil sans produit n’apparaît pas; plafond de 3', () => {
+    const r = chooseHomeBand(cats, [col('a', 0, true), col('b', 2, true), col('c', 2, true), col('d', 2, true), col('e', 2, true)]);
+    expect(r.band.map((t) => t.id)).toEqual(['b', 'c', 'd']);
+    expect(r.collectionLinks.map((t) => t.id)).toEqual(['e']);
+  });
+  it('seule une collection à l’accueil est vide: retour aux catégories', () => {
+    expect(chooseHomeBand(cats, [col('a', 0, true)]).source).toBe('categories');
+  });
+  it('rien du tout: bande vide', () => {
+    expect(chooseHomeBand([], [])).toMatchObject({ band: [], categoryLinks: [], collectionLinks: [] });
   });
 });

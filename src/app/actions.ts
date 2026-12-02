@@ -519,12 +519,38 @@ export async function getCollections() {
     return snapshot.docs.map(doc => plainDoc<Collection>(doc.id, doc.data()));
 }
 
+/** Nombre maximal de collections dans la grande bande de l'accueil. */
+const MAX_HOME_COLLECTIONS = 3;
+const TOO_MANY_HOME = `La bande de l'accueil affiche ${MAX_HOME_COLLECTIONS} collections au maximum: retirez-en une d'abord.`;
+
+async function homeCollectionCount(db: FirebaseFirestore.Firestore, exceptId?: string): Promise<number> {
+    const snapshot = await db.collection('collections').get();
+    return snapshot.docs.filter((d) => d.id !== exceptId && d.data().featured === true).length;
+}
+
 export async function createCollection(idToken: string, collectionData: Omit<Collection, 'id'>) {
     if (!adminDb) return { success: false, error: 'DB connection failed.' };
     try {
         await requireRole(idToken, []);
-        const docRef = await adminDb.collection('collections').add(collectionData);
+        const { featured, ...rest } = collectionData;
+        if (featured === true && (await homeCollectionCount(adminDb)) >= MAX_HOME_COLLECTIONS) return { success: false, error: TOO_MANY_HOME };
+        const docRef = await adminDb.collection('collections').add({ ...rest, ...(featured === true ? { featured: true } : {}) });
         return { success: true, collectionId: docRef.id };
+    } catch (error) { return fail(error); }
+}
+
+/** Met une collection dans la bande de l'accueil, ou l'en retire (3 au plus). */
+export async function setCollectionFeatured(idToken: string, collectionId: string, featured: boolean) {
+    if (!adminDb) return { success: false, error: 'DB connection failed.' };
+    try {
+        await requireRole(idToken, []);
+        if (typeof featured !== 'boolean') return { success: false, error: 'Valeur invalide.' };
+        const ref = adminDb.collection('collections').doc(collectionId);
+        const snap = await ref.get();
+        if (!snap.exists) return { success: false, error: 'Collection introuvable.' };
+        if (featured && (await homeCollectionCount(adminDb, collectionId)) >= MAX_HOME_COLLECTIONS) return { success: false, error: TOO_MANY_HOME };
+        await ref.update({ featured });
+        return { success: true };
     } catch (error) { return fail(error); }
 }
 

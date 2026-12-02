@@ -1,4 +1,4 @@
-export type HomeTile = { id: string; name: string; href: string; imageUrl?: string; count?: number };
+export type HomeTile = { id: string; name: string; href: string; imageUrl?: string; count?: number; /** Collection choisie pour la bande de l'accueil. */ featured?: boolean };
 
 /**
  * Catégories de l'accueil: les 3 mieux fournies forment la grande bande sous le héros, les autres deviennent
@@ -19,4 +19,35 @@ export function pickHeroImage(featured: Array<{ name: string; gridImage?: { url?
     if (url) return { url, name: shoe.name };
   }
   return null;
+}
+
+export type HomeBand = {
+  /** Vignettes de la grande bande (3 au plus). */
+  band: HomeTile[];
+  source: 'collections' | 'categories';
+  /** Liens rapides « Toutes les catégories ». */
+  categoryLinks: HomeTile[];
+  /** Collections qui ne sont pas déjà dans la bande. */
+  collectionLinks: HomeTile[];
+};
+
+/**
+ * Contenu de la bande de l'accueil. Si la boutique a mis des collections « à l'accueil » (par exemple Chaussures, Sacs,
+ * Bijoux, chacune regroupant ses catégories), ce sont elles. Sinon, les 3 catégories les mieux fournies.
+ * Une vignette sans produit n'apparaît jamais.
+ */
+export function chooseHomeBand(categories: HomeTile[], collections: HomeTile[], bandSize = 3): HomeBand {
+  const filledCollections = collections.filter((c) => (c.count ?? 0) > 0);
+  const featured = filledCollections.filter((c) => c.featured === true).slice(0, bandSize);
+  if (featured.length > 0) {
+    const inBand = new Set(featured.map((c) => c.id));
+    return {
+      band: featured,
+      source: 'collections',
+      categoryLinks: categories.filter((c) => (c.count ?? 0) > 0),
+      collectionLinks: filledCollections.filter((c) => !inBand.has(c.id)),
+    };
+  }
+  const { band, others } = splitCategoryTiles(categories, bandSize);
+  return { band, source: 'categories', categoryLinks: others, collectionLinks: filledCollections };
 }

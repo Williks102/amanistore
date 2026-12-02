@@ -10,7 +10,7 @@ import { HomeHero } from '@/components/HomeHero';
 import { TrustStrip } from '@/components/TrustStrip';
 import { TileGrid, type Tile } from '@/components/TileGrid';
 import { CategoryBand } from '@/components/CategoryBand';
-import { pickHeroImage, splitCategoryTiles } from '@/lib/home-tiles';
+import { chooseHomeBand, pickHeroImage } from '@/lib/home-tiles';
 import { SectionTitle } from '@/components/SectionTitle';
 import { AnimatedSection } from '@/components/AnimatedSection';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -78,9 +78,6 @@ export default function Home() {
     [categories, shoes]
   );
 
-  // Les 3 catégories les mieux fournies forment la grande bande sous le héros; les autres restent accessibles plus bas.
-  const { band: categoryBand, others: otherCategories } = useMemo(() => splitCategoryTiles(categoryTiles), [categoryTiles]);
-
   const collectionTiles = useMemo<Tile[]>(
     () =>
       collections.map((collection) => ({
@@ -89,8 +86,15 @@ export default function Home() {
         href: `/shop?collection=${collection.id}`,
         imageUrl: collection.imageUrl,
         count: shoes.filter((shoe) => collection.categoryIds.includes(shoe.categoryId)).length,
+        featured: collection.featured === true,
       })).filter((tile) => (tile.count ?? 0) > 0),
     [collections, shoes]
+  );
+
+  // Grande bande sous le héros: les collections mises « à l'accueil » (ex. Chaussures, Sacs, Bijoux), sinon les 3 catégories les mieux fournies.
+  const { band: categoryBand, categoryLinks: otherCategories, collectionLinks } = useMemo(
+    () => chooseHomeBand(categoryTiles, collectionTiles),
+    [categoryTiles, collectionTiles]
   );
 
   const renderSkeleton = (count: number) => (
@@ -153,11 +157,11 @@ export default function Home() {
             </AnimatedSection>
           )}
 
-          {showContent && collectionTiles.length > 0 && (
+          {showContent && collectionLinks.length > 0 && (
             <AnimatedSection>
               <section id="collections" aria-labelledby="collections-title" className="py-10 md:py-14">
                 <SectionTitle id="collections-title">Collections</SectionTitle>
-                <TileGrid tiles={collectionTiles} />
+                <TileGrid tiles={collectionLinks} />
               </section>
             </AnimatedSection>
           )}
