@@ -1,60 +1,49 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import type { Shoe } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { WhatsAppIcon } from '@/components/icons/WhatsAppIcon';
 import { SITE, whatsappLink } from '@/lib/site';
 
 /**
- * Premier écran de l'accueil: un vrai titre (h1), deux actions claires et les dernières nouveautés en images.
- * Le texte est écrit (net, lisible par les lecteurs d'écran), jamais incrusté dans une image.
+ * Premier écran de l'accueil: une grande photo sur toute la largeur, une phrase d'accueil en italique et une
+ * seule action principale (la boutique). Le texte est écrit (net, lisible par les lecteurs d'écran), jamais incrusté
+ * dans l'image; un voile sombre garantit sa lisibilité sur n'importe quelle photo, et le fond sombre le garde lisible
+ * même si l'image ne se charge pas. La commande par WhatsApp reste à portée, en lien discret.
  */
-export function HomeHero({ shoes, loading }: { shoes: Shoe[]; loading: boolean }) {
-  const photos = shoes.slice(0, 3);
-
+export function HomeHero({ image, loading }: { image: { url: string; name: string } | null; loading: boolean }) {
   return (
-    <section aria-labelledby="hero-title" className="container mx-auto px-4 py-10 md:py-16">
-      <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
-        <div className="space-y-6 text-center md:text-left">
-          <h1 id="hero-title" className="font-headline text-3xl font-bold leading-tight sm:text-4xl md:text-5xl">
-            {SITE.tagline}
-          </h1>
-          <p className="text-lg text-muted-foreground">{SITE.subtitle}</p>
-          <div className="flex flex-col gap-3 sm:flex-row sm:justify-center md:justify-start">
-            <Button asChild size="lg">
-              <Link href="/shop">Voir la boutique</Link>
-            </Button>
-            <Button asChild size="lg" variant="outline">
-              <a href={whatsappLink()} target="_blank" rel="noopener noreferrer">
-                <WhatsAppIcon className="h-5 w-5" />
-                Commander sur WhatsApp
-              </a>
-            </Button>
-          </div>
-        </div>
+    <section
+      aria-labelledby="hero-title"
+      className="relative isolate flex min-h-[min(calc(100svh-4rem),46rem)] items-end overflow-hidden bg-foreground"
+    >
+      {image ? (
+        <Image src={image.url} alt="" fill priority sizes="100vw" className="object-cover" />
+      ) : loading ? (
+        <div aria-hidden="true" className="absolute inset-0 animate-pulse bg-foreground" />
+      ) : (
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-primary/60 to-foreground" />
+      )}
+      <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/65 to-black/40" />
 
-        {loading ? (
-          <Skeleton className="aspect-[4/3] w-full rounded-2xl" />
-        ) : photos.length > 0 ? (
-          <div className="grid grid-cols-2 gap-3">
-            {photos.map((shoe, index) => (
-              <div
-                key={shoe.id}
-                className={`relative overflow-hidden rounded-2xl bg-secondary ${index === 0 ? 'row-span-2 aspect-[3/4]' : 'aspect-square'}`}
-              >
-                <Image
-                  src={shoe.gridImage.url}
-                  alt={shoe.name}
-                  fill
-                  priority={index === 0}
-                  sizes="(min-width: 768px) 25vw, 45vw"
-                  className="object-cover"
-                />
-              </div>
-            ))}
-          </div>
-        ) : null}
+      <div className="container relative mx-auto px-4 pb-10 pt-28 text-center text-white md:pb-16">
+        <h1 id="hero-title" className="mx-auto max-w-3xl font-headline text-3xl font-medium italic leading-tight sm:text-4xl md:text-5xl">
+          {SITE.tagline}
+        </h1>
+        <p className="mt-3 text-base text-white md:text-lg">{SITE.subtitle}</p>
+        <div className="mt-6 flex flex-col items-center gap-1">
+          <Button asChild size="lg" className="rounded-full px-8 uppercase tracking-wide">
+            <Link href="/shop">Découvrir la boutique</Link>
+          </Button>
+          <a
+            href={whatsappLink()}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-2 px-3 text-sm text-white underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <WhatsAppIcon className="h-4 w-4" />
+            Commander sur WhatsApp
+          </a>
+        </div>
       </div>
     </section>
   );

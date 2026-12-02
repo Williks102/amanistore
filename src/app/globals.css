@@ -1,6 +1,7 @@
 /* Polices embarquées (pas de requête vers Google Fonts). Les @import doivent venir en premier. */
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/playfair-display";
+@import "@fontsource-variable/playfair-display/wght-italic.css";
 
 @tailwind base;
 @tailwind components;
