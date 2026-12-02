@@ -1,10 +1,13 @@
+/** Nombre de vignettes de la grande bande de l'accueil (Chaussures, Sacs, Bijoux, Vêtements). */
+export const HOME_BAND_SIZE = 4;
+
 export type HomeTile = { id: string; name: string; href: string; imageUrl?: string; count?: number; /** Collection choisie pour la bande de l'accueil. */ featured?: boolean };
 
 /**
- * Catégories de l'accueil: les 3 mieux fournies forment la grande bande sous le héros, les autres deviennent
+ * Catégories de l'accueil: les 4 mieux fournies forment la grande bande sous le héros, les autres deviennent
  * des liens rapides. À nombre égal, l'ordre d'origine est conservé (tri stable). Une catégorie vide n'apparaît pas.
  */
-export function splitCategoryTiles(tiles: HomeTile[], bandSize = 3): { band: HomeTile[]; others: HomeTile[] } {
+export function splitCategoryTiles(tiles: HomeTile[], bandSize = HOME_BAND_SIZE): { band: HomeTile[]; others: HomeTile[] } {
   const filled = tiles.filter((t) => (t.count ?? 0) > 0);
   const ranked = filled.map((t, i) => ({ t, i })).sort((a, b) => (b.t.count ?? 0) - (a.t.count ?? 0) || a.i - b.i);
   const band = ranked.slice(0, bandSize).map((x) => x.t);
@@ -22,7 +25,7 @@ export function pickHeroImage(featured: Array<{ name: string; gridImage?: { url?
 }
 
 export type HomeBand = {
-  /** Vignettes de la grande bande (3 au plus). */
+  /** Vignettes de la grande bande (4 au plus). */
   band: HomeTile[];
   source: 'collections' | 'categories';
   /** Liens rapides « Toutes les catégories ». */
@@ -33,10 +36,10 @@ export type HomeBand = {
 
 /**
  * Contenu de la bande de l'accueil. Si la boutique a mis des collections « à l'accueil » (par exemple Chaussures, Sacs,
- * Bijoux, chacune regroupant ses catégories), ce sont elles. Sinon, les 3 catégories les mieux fournies.
+ * Bijoux, chacune regroupant ses catégories), ce sont elles. Sinon, les 4 catégories les mieux fournies.
  * Une vignette sans produit n'apparaît jamais.
  */
-export function chooseHomeBand(categories: HomeTile[], collections: HomeTile[], bandSize = 3): HomeBand {
+export function chooseHomeBand(categories: HomeTile[], collections: HomeTile[], bandSize = HOME_BAND_SIZE): HomeBand {
   const filledCollections = collections.filter((c) => (c.count ?? 0) > 0);
   const featured = filledCollections.filter((c) => c.featured === true).slice(0, bandSize);
   if (featured.length > 0) {

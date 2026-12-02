@@ -50,7 +50,7 @@ import {
   createPromoCode, getContactMessages, deleteContactMessage, getGuestOrder, claimGuestOrders, getNotificationStatus, sendTestNotification,
   previewColorNormalization, applyColorNormalization,
   getAttributes, createAttribute, updateAttribute, deleteAttribute,
-  previewAttributeMigration, applyAttributeMigration, createCollection, setCollectionFeatured, getCollections,
+  previewAttributeMigration, applyAttributeMigration, createCollection, setCollectionFeatured, getCollections, updateCollection,
 } from './actions';
 
 const shoe = {
@@ -1242,12 +1242,13 @@ describe('collections à l’accueil', () => {
     expect(await setCollectionFeatured('tok', 'sacs', false)).toEqual({ success: true });
     expect(featuredIds().sort()).toEqual(['chaussures', 'ete']);
   });
-  it('3 au maximum: la quatrième est refusée et rien n’est écrit', async () => {
+  it('4 au maximum: la cinquième est refusée et rien n’est écrit', async () => {
     db.seed('collections', 'bijoux', col('Bijoux', true));
+    db.seed('collections', 'vetements', col('Vêtements', true));
     db.writes.length = 0;
     const r = await setCollectionFeatured('tok', 'ete', true);
     expect(r.success).toBe(false);
-    expect((r as any).error).toMatch(/3 collections au maximum/);
+    expect((r as any).error).toMatch(/4 collections au maximum/);
     expect(db.writes).toHaveLength(0);
     // remettre à l'accueil une collection qui y est déjà ne compte pas deux fois
     expect((await setCollectionFeatured('tok', 'bijoux', true)).success).toBe(true);
@@ -1257,9 +1258,10 @@ describe('collections à l’accueil', () => {
     expect(plain.success).toBe(true);
     expect(db.get('collections', (plain as any).collectionId)!.featured).toBeUndefined();
     expect((await createCollection('tok', col('Bijoux', true) as any)).success).toBe(true);
-    const fourth = await createCollection('tok', col('Quatrième', true) as any);
-    expect(fourth.success).toBe(false);
-    expect(featuredIds()).toHaveLength(3);
+    expect((await createCollection('tok', col('Vêtements', true) as any)).success).toBe(true);
+    const fifth = await createCollection('tok', col('Cinquième', true) as any);
+    expect(fifth.success).toBe(false);
+    expect(featuredIds()).toHaveLength(4);
   });
   it('collection inconnue, valeur invalide, rôle manquant: refusés sans écriture', async () => {
     expect((await setCollectionFeatured('tok', 'nope', true)) as any).toMatchObject({ success: false, error: expect.stringMatching(/introuvable/) });
@@ -1270,6 +1272,42 @@ describe('collections à l’accueil', () => {
     expect((await createCollection('tok', col('X', true) as any)).success).toBe(false);
     expect(db.writes).toHaveLength(0);
   });
+  describe('updateCollection', () => {
+    beforeEach(() => { db.seed('categories', 'c1', { name: 'Compensées' }); db.seed('categories', 'c2', { name: 'Sacs' }); });
+
+    it('modifie nom, image et catégories; le reste du document est conservé', async () => {
+      const r = await updateCollection('tok', 'sacs', { name: '  Sacs à main ', imageUrl: 'https://res.cloudinary.com/x/y.jpg', categoryIds: ['c2', 'c2'] });
+      expect(r).toEqual({ success: true });
+      expect(db.get('collections', 'sacs')).toMatchObject({ name: 'Sacs à main', imageUrl: 'https://res.cloudinary.com/x/y.jpg', categoryIds: ['c2'], featured: true });
+    });
+    it('seuls les champs fournis changent', async () => {
+      await updateCollection('tok', 'sacs', { name: 'Maroquinerie' });
+      expect(db.get('collections', 'sacs')).toMatchObject({ name: 'Maroquinerie', imageUrl: 'u', categoryIds: ['c1'] });
+    });
+    it('refuse nom trop court ou long, image non https, catégorie inconnue, tout vide, collection inconnue', async () => {
+      const bad = async (c: any) => (await updateCollection('tok', 'sacs', c)) as any;
+      expect((await bad({ name: ' a ' })).error).toMatch(/entre 2 et 60/);
+      expect((await bad({ name: 'x'.repeat(61) })).error).toMatch(/entre 2 et 60/);
+      expect((await bad({ imageUrl: 'http://x/y.jpg' })).error).toMatch(/Image invalide/);
+      expect((await bad({ imageUrl: 'javascript:alert(1)' })).error).toMatch(/Image invalide/);
+      expect((await bad({ categoryIds: ['c1', 'fantome'] })).error).toMatch(/n’existe plus/);
+      expect((await bad({ categoryIds: 'c1' })).error).toMatch(/invalides/);
+      expect((await bad({})).error).toMatch(/Rien à modifier/);
+      expect(((await updateCollection('tok', 'nope', { name: 'Valide' })) as any).error).toMatch(/introuvable/);
+      expect(db.get('collections', 'sacs')).toMatchObject({ name: 'Sacs', imageUrl: 'u' });
+    });
+    it('refuse sans le bon rôle et n’écrit rien', async () => {
+      h.roleOk = false;
+      db.writes.length = 0;
+      expect((await updateCollection('tok', 'sacs', { name: 'Autre' })).success).toBe(false);
+      expect(db.writes).toHaveLength(0);
+    });
+    it('ne touche pas à « à l’accueil »: ce réglage passe par setCollectionFeatured', async () => {
+      await updateCollection('tok', 'ete', { name: 'Été 2027', ...( { featured: true } as any) });
+      expect(db.get('collections', 'ete')!.featured).toBeUndefined();
+    });
+  });
+
   it('getCollections renvoie le champ et des objets simples', async () => {
     const list = await getCollections();
     expect(list.find((c) => c.id === 'sacs')!.featured).toBe(true);

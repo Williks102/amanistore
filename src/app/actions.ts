@@ -10,6 +10,7 @@ import {
   valueKey, type StockLine,
 } from '@/lib/attributes';
 import { canonicalColor, normalizeColors } from '@/lib/colors';
+import { HOME_BAND_SIZE } from '@/lib/home-tiles';
 import { mergedValues, planMigration, planShoe, POINTURE, type MigrationPlan } from '@/lib/migration';
 import { isPriceValid, validateProductFields } from '@/lib/product-validation';
 import { adminDb } from '@/firebase/admin';
@@ -519,8 +520,8 @@ export async function getCollections() {
     return snapshot.docs.map(doc => plainDoc<Collection>(doc.id, doc.data()));
 }
 
-/** Nombre maximal de collections dans la grande bande de l'accueil. */
-const MAX_HOME_COLLECTIONS = 3;
+/** Nombre maximal de collections dans la grande bande de l'accueil (constante partagée avec l'accueil). */
+const MAX_HOME_COLLECTIONS = HOME_BAND_SIZE;
 const TOO_MANY_HOME = `La bande de l'accueil affiche ${MAX_HOME_COLLECTIONS} collections au maximum: retirez-en une d'abord.`;
 
 async function homeCollectionCount(db: FirebaseFirestore.Firestore, exceptId?: string): Promise<number> {
@@ -539,7 +540,40 @@ export async function createCollection(idToken: string, collectionData: Omit<Col
     } catch (error) { return fail(error); }
 }
 
-/** Met une collection dans la bande de l'accueil, ou l'en retire (3 au plus). */
+export type CollectionChanges = { name?: string; imageUrl?: string; categoryIds?: string[] };
+
+/** Modifie le nom, l'image ou les catégories d'une collection (seuls les champs fournis changent). */
+export async function updateCollection(idToken: string, collectionId: string, changes: CollectionChanges) {
+    if (!adminDb) return { success: false, error: 'DB connection failed.' };
+    try {
+        await requireRole(idToken, []);
+        const data: Record<string, unknown> = {};
+        if (changes.name !== undefined) {
+            const name = typeof changes.name === 'string' ? changes.name.trim() : '';
+            if (name.length < 2 || name.length > 60) return { success: false, error: 'Le nom doit faire entre 2 et 60 caractères.' };
+            data.name = name;
+        }
+        if (changes.imageUrl !== undefined) {
+            if (typeof changes.imageUrl !== 'string' || !/^https:\/\/\S+$/.test(changes.imageUrl) || changes.imageUrl.length > 1000) return { success: false, error: 'Image invalide.' };
+            data.imageUrl = changes.imageUrl;
+        }
+        if (changes.categoryIds !== undefined) {
+            const ids = Array.isArray(changes.categoryIds) ? [...new Set(changes.categoryIds.map(String))] : null;
+            if (!ids || ids.length > 100) return { success: false, error: 'Catégories invalides.' };
+            const known = new Set((await adminDb.collection('categories').get()).docs.map((d) => d.id));
+            const unknown = ids.find((id) => !known.has(id));
+            if (unknown !== undefined) return { success: false, error: 'Une catégorie choisie n’existe plus. Rechargez la page.' };
+            data.categoryIds = ids;
+        }
+        if (Object.keys(data).length === 0) return { success: false, error: 'Rien à modifier.' };
+        const ref = adminDb.collection('collections').doc(collectionId);
+        if (!(await ref.get()).exists) return { success: false, error: 'Collection introuvable.' };
+        await ref.update(data);
+        return { success: true };
+    } catch (error) { return fail(error); }
+}
+
+/** Met une collection dans la bande de l'accueil, ou l'en retire (4 au plus). */
 export async function setCollectionFeatured(idToken: string, collectionId: string, featured: boolean) {
     if (!adminDb) return { success: false, error: 'DB connection failed.' };
     try {

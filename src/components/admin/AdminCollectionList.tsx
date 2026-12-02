@@ -1,6 +1,7 @@
 'use client';
 
 import { Shapes, Trash2 } from 'lucide-react';
+import { HOME_BAND_SIZE } from '@/lib/home-tiles';
 import type { Category, Collection } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,11 +12,12 @@ type Props = {
   collections: Collection[];
   categories: Category[];
   onToggleHome: (collection: Collection) => void;
+  onEdit: (collection: Collection) => void;
   onDelete: (id: string) => void;
 };
 
 /** Collections: une carte par collection (lisible dès 320 px), avec le choix « à l'accueil » (3 au plus). */
-export function AdminCollectionList({ collections, categories, onToggleHome, onDelete }: Props) {
+export function AdminCollectionList({ collections, categories, onToggleHome, onEdit, onDelete }: Props) {
   if (collections.length === 0) {
     return <EmptyState icon={<Shapes className="h-8 w-8" />} title="Aucune collection" hint="Ajoutez-en une avec le formulaire." />;
   }
@@ -23,7 +25,7 @@ export function AdminCollectionList({ collections, categories, onToggleHome, onD
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        À l’accueil: <strong>{onHome}</strong> sur 3. Ces collections forment la grande bande sous la photo d’accueil; sans choix, ce sont les 3 catégories les mieux fournies.
+        À l’accueil: <strong>{onHome}</strong> sur {HOME_BAND_SIZE}. Ces collections forment la grande bande sous la photo d’accueil; sans choix, ce sont les {HOME_BAND_SIZE} catégories les mieux fournies.
       </p>
       <ul className="space-y-3">
         {collections.map((col) => {
@@ -40,6 +42,7 @@ export function AdminCollectionList({ collections, categories, onToggleHome, onD
                 {col.featured && <Badge className="shrink-0">À l’accueil</Badge>}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={() => onEdit(col)} aria-label={`Modifier la collection ${col.name}`}>Modifier</Button>
                 <Button variant="outline" size="sm" onClick={() => onToggleHome(col)}>
                   {col.featured ? 'Retirer de l’accueil' : 'Mettre à l’accueil'}
                 </Button>

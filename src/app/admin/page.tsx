@@ -31,6 +31,7 @@ import type { Shoe, Category, Collection, Order, OrderStatus, PromoCode, Contact
 import { emptyOptionsForm, parseOptionsForm, STARTER_ATTRIBUTES, type OptionsFormState } from '@/lib/option-form';
 import { AdminPromoList } from '@/components/admin/AdminPromoList';
 import { AdminCollectionList } from '@/components/admin/AdminCollectionList';
+import { EditCollectionDialog } from '@/components/admin/EditCollectionDialog';
 import { AttributesView } from '@/components/admin/AttributesView';
 import { ProductOptionsEditor } from '@/components/admin/ProductOptionsEditor';
 import { duplicateNames, productIssues } from '@/lib/product-validation';
@@ -132,6 +133,7 @@ const AdminPage = () => {
   const [newCollectionImageFile, setNewCollectionImageFile] = useState<File | null>(null);
   const [newCollectionCategoryIds, setNewCollectionCategoryIds] = useState<string[]>([]);
   const [newCollectionOnHome, setNewCollectionOnHome] = useState(false);
+  const [editingCollection, setEditingCollection] = useState<Collection | null>(null);
   const [newPromoCode, setNewPromoCode] = useState('');
   const [newPromoDiscountType, setNewPromoDiscountType] = useState<'percentage' | 'fixed'>('percentage');
   const [newPromoValue, setNewPromoValue] = useState(0);
@@ -667,7 +669,7 @@ const AdminPage = () => {
                             </div>
                             <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-primary/30 bg-primary/10 px-3 text-sm font-medium">
                                 <input type="checkbox" className="h-5 w-5 accent-primary" checked={newCollectionOnHome} onChange={(e) => setNewCollectionOnHome(e.target.checked)} />
-                                À l&apos;accueil: dans la grande bande (3 au maximum)
+                                À l&apos;accueil: dans la grande bande (4 au maximum)
                             </label>
                             <Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="h-4 w-4 animate-spin"/> : 'Créer'}</Button>
                         </form>
@@ -676,7 +678,7 @@ const AdminPage = () => {
                  <Card>
                     <CardHeader><CardTitle>Catégories existantes</CardTitle></CardHeader>
                     <CardContent>
-                         <AdminCollectionList collections={collections} categories={categories} onToggleHome={handleToggleCollectionHome} onDelete={handleDeleteCollection} />
+                         <AdminCollectionList collections={collections} categories={categories} onToggleHome={handleToggleCollectionHome} onEdit={setEditingCollection} onDelete={handleDeleteCollection} />
                     </CardContent>
                 </Card>
             </div>
@@ -984,6 +986,7 @@ const AdminPage = () => {
           {renderContent()}
         </main>
       </div>
+      <EditCollectionDialog collection={editingCollection} categories={categories} onClose={() => setEditingCollection(null)} onSaved={fetchData} />
       <OrderDetailDialog
         order={orders.find((o) => o.id === openOrderId) ?? null}
         onClose={() => setOpenOrderId(null)}
