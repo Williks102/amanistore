@@ -23,6 +23,12 @@ Next.js (App Router), Firebase (Auth, Firestore, Admin SDK dans les Server Actio
 - Une panne de lecture ne doit jamais s'afficher comme « introuvable » ou « aucune donnée »: erreur explicite avec « Réessayer » (`LoadError`, `src/app/error.tsx`), et chargement de l'admin source par source.
 - Contrôler les **journaux d'erreurs de Vercel** après une mise en ligne importante.
 
+## Référencement (SEO)
+- Chaque page publique a **son titre, sa description et son adresse canonique** (`pageMetadata`, textes dans `SITE.seo`, `src/lib/site.ts`): deux pages identiques ne sont pas distinguées par Google. Les pages privées restent bloquées par `robots.ts`.
+- **L'accueil et la boutique sont rendus côté serveur** avec les produits dans le HTML (`fetchCatalogStrict`, `HomeView`, `ShopView`). Une lecture qui échoue ne doit **jamais** devenir « aucun produit »: `fetchCollectionStrict` lève une erreur, la page laisse alors le navigateur charger (état de chargement, puis « Réessayer »). `fetchAllShoes` (sitemap) renvoie ce qu'elle a: ne pas l'utiliser pour une page.
+- Les données structurées de la boutique (`organizationJsonLd`) ne contiennent **que des informations confirmées** (nom, site, logo, réseaux, WhatsApp). Les adresses et téléphones des boutiques de la page Contact ne sont pas publiés tant que le propriétaire ne les a pas confirmés.
+- Vérification de propriété Google: variable `GOOGLE_SITE_VERIFICATION` dans Vercel (balise ajoutée par `layout.tsx`).
+
 ## Produits et attributs
 - Un produit décrit ses choix par **attributs** (Pointure, Couleur, Taille, Matière…), 2 au plus, créés dans l'admin (`attributes`) et copiés sur le produit (`options`); stock par combinaison ou partagé par premier attribut (`variantStock`). Tout passe par `src/lib/attributes.ts` (`productOptions` lit aussi les produits anciens). Plan et état: `docs/plan-attributs.md`.
 - Le serveur relit les attributs en base et revalide chaque choix dans `createOrder`: jamais de nom, valeur ou stock pris du navigateur.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fetchShoeById, fromFirestoreFields, fromFirestoreValue, ShoeUnavailableError } from './firestore-rest';
+import { CollectionUnavailableError, fetchCatalogStrict, fetchCollectionStrict, fetchShoeById, fromFirestoreFields, fromFirestoreValue, ShoeUnavailableError } from './firestore-rest';
 import { vi } from 'vitest';
 
 describe('conversion des valeurs Firestore (REST)', () => {
@@ -80,5 +80,52 @@ describe('lecture d’un produit: panne ≠ introuvable', () => {
     const f = vi.fn(async () => status(403));
     await expect(fetchShoeById('abc', f as unknown as typeof fetch)).rejects.toThrow(/HTTP 403/);
     expect(f).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('lectures de listes strictes (rendu serveur de l’accueil et de la boutique)', () => {
+  const doc = (id: string, fields: Record<string, unknown>) => ({ name: `projects/p/databases/(default)/documents/shoes/${id}`, fields });
+  const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
+  const fail = (status: number) => ({ ok: false, status, json: async () => ({}) }) as Response;
+
+  it('lit les documents avec leur identifiant, en suivant la pagination', async () => {
+    const calls: string[] = [];
+    const impl = vi.fn(async (url: string) => {
+      calls.push(url);
+      return url.includes('pageToken=T2')
+        ? ok({ documents: [doc('b', { name: { stringValue: 'B' } })] })
+        : ok({ documents: [doc('a', { name: { stringValue: 'A' } })], nextPageToken: 'T2' });
+    });
+    const list = await fetchCollectionStrict<{ id: string; name: string }>('shoes', 60, impl as any);
+    expect(list.map((d) => [d.id, d.name])).toEqual([['a', 'A'], ['b', 'B']]);
+    expect(calls).toHaveLength(2);
+  });
+  it('collection vide: liste vide (ce n’est pas une panne)', async () => {
+    expect(await fetchCollectionStrict('categories', 60, (async () => ok({})) as any)).toEqual([]);
+  });
+  it('panne passagère: une nouvelle tentative; panne durable ou accès refusé: erreur, jamais une liste vide', async () => {
+    let n = 0;
+    const flaky = vi.fn(async () => (++n === 1 ? fail(503) : ok({ documents: [doc('a', {})] })));
+    expect((await fetchCollectionStrict('shoes', 60, flaky as any)).map((d) => d.id)).toEqual(['a']);
+    await expect(fetchCollectionStrict('shoes', 60, (async () => fail(500)) as any)).rejects.toBeInstanceOf(CollectionUnavailableError);
+    const denied = vi.fn(async () => fail(403));
+    await expect(fetchCollectionStrict('shoes', 60, denied as any)).rejects.toThrow(/HTTP 403/);
+    expect(denied).toHaveBeenCalledTimes(1); // 4xx: pas de nouvel essai
+    await expect(fetchCollectionStrict('shoes', 60, (async () => { throw new TypeError('fetch failed'); }) as any)).rejects.toThrow(/TypeError/);
+  });
+  it('une page de la liste en panne fait échouer toute la lecture (pas de liste tronquée)', async () => {
+    const impl = vi.fn(async (url: string) => (url.includes('pageToken') ? fail(500) : ok({ documents: [doc('a', {})], nextPageToken: 'T2' })));
+    await expect(fetchCollectionStrict('shoes', 60, impl as any)).rejects.toBeInstanceOf(CollectionUnavailableError);
+  });
+  it('catalogue: produits du plus récent au plus ancien, et une liste manquante fait tout échouer', async () => {
+    const impl = vi.fn(async (url: string) => {
+      if (url.includes('/shoes')) return ok({ documents: [doc('vieux', { createdAt: { stringValue: '2026-01-01T00:00:00Z' } }), doc('neuf', { createdAt: { stringValue: '2026-06-01T00:00:00Z' } })] });
+      return ok({});
+    });
+    const snap = await fetchCatalogStrict(60, impl as any);
+    expect(snap.shoes.map((s) => s.id)).toEqual(['neuf', 'vieux']);
+    expect(snap.categories).toEqual([]);
+    const half = vi.fn(async (url: string) => (url.includes('/collections') ? fail(500) : ok({})));
+    await expect(fetchCatalogStrict(60, half as any)).rejects.toBeInstanceOf(CollectionUnavailableError);
   });
 });

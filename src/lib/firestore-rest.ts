@@ -1,5 +1,5 @@
 import { firebaseConfig } from '@/firebase/config';
-import type { Shoe } from './types';
+import type { Category, Collection, Shoe } from './types';
 
 /**
  * Lecture publique des produits côté serveur via l'API REST de Firestore (les règles autorisent la lecture
@@ -96,4 +96,63 @@ export async function fetchAllShoes(): Promise<Shoe[]> {
     /* on retourne ce qu'on a */
   }
   return shoes;
+}
+
+/** Firestore n'a pas répondu pour une liste: panne (réseau, 5xx, accès refusé), à ne jamais présenter comme « aucune donnée ». */
+export class CollectionUnavailableError extends Error {
+  constructor(name: string, detail: string) {
+    super(`Liste « ${name} » momentanément indisponible (${detail})`);
+    this.name = 'CollectionUnavailableError';
+  }
+}
+
+/**
+ * Tous les documents d'une collection publique, avec pagination. Contrairement à `fetchAllShoes` (pensée pour le sitemap,
+ * qui renvoie ce qu'elle a), toute panne ici lève une erreur: la page appelante sait alors qu'elle n'a PAS de données
+ * et laisse le navigateur les charger, au lieu d'afficher « aucun produit » à Google ou à la cliente.
+ * Une nouvelle tentative après 250 ms pour une panne passagère.
+ */
+export async function fetchCollectionStrict<T extends { id: string }>(
+  name: 'shoes' | 'categories' | 'collections',
+  revalidateSeconds: number = REVALIDATE_SECONDS,
+  fetchImpl: typeof fetch = fetch
+): Promise<T[]> {
+  const docs: T[] = [];
+  let pageToken = '';
+  for (let page = 0; page < 20; page++) {
+    const url = `${BASE}/${name}?pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+    let body: { documents?: RestDocument[]; nextPageToken?: string } | null = null;
+    let detail = 'inconnu';
+    for (let attempt = 0; attempt < 2 && !body; attempt++) {
+      if (attempt > 0) await delay(RETRY_DELAY_MS);
+      try {
+        const res = await fetchImpl(url, { next: { revalidate: revalidateSeconds } } as RequestInit);
+        if (res.ok) body = (await res.json()) as { documents?: RestDocument[]; nextPageToken?: string };
+        else {
+          detail = `HTTP ${res.status}`;
+          if (res.status < 500) break; // 4xx: réessayer ne changerait rien
+        }
+      } catch (error) {
+        detail = error instanceof Error ? error.name : 'réseau';
+      }
+    }
+    if (!body) throw new CollectionUnavailableError(name, detail);
+    docs.push(...(body.documents ?? []).map((d) => ({ id: d.name.split('/').pop() as string, ...fromFirestoreFields(d.fields ?? {}) }) as unknown as T));
+    if (!body.nextPageToken) break;
+    pageToken = body.nextPageToken;
+  }
+  return docs;
+}
+
+export type CatalogSnapshot = { shoes: Shoe[]; categories: Category[]; collections: Collection[] };
+
+/** Produits (du plus récent au plus ancien, comme dans le navigateur), catégories et collections, ou une erreur si l'une manque. */
+export async function fetchCatalogStrict(revalidateSeconds = 120, fetchImpl: typeof fetch = fetch): Promise<CatalogSnapshot> {
+  const [shoes, categories, collections] = await Promise.all([
+    fetchCollectionStrict<Shoe>('shoes', revalidateSeconds, fetchImpl),
+    fetchCollectionStrict<Category>('categories', revalidateSeconds, fetchImpl),
+    fetchCollectionStrict<Collection>('collections', revalidateSeconds, fetchImpl),
+  ]);
+  shoes.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  return { shoes, categories, collections };
 }
