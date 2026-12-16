@@ -38,3 +38,37 @@ export function organizationJsonLd() {
 
 /** Sérialise des données structurées pour une balise <script>: « < » est échappé (aucune fermeture de balise possible). */
 export const jsonLdString = (data: unknown): string => JSON.stringify(data).replace(/</g, '\\u003c');
+
+const clip = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`);
+
+/** Prix à la française avec espaces insécables (« 45 000 XOF » ne se coupe jamais en fin de ligne). */
+const xof = (n: number): string => `${Math.round(n).toLocaleString('fr-FR').replace(/\s/g, '\u00a0')}\u00a0XOF`;
+
+/** Phrase factuelle sous le titre d'une catégorie (uniquement des chiffres du catalogue, pas de texte de remplissage). */
+export function categoryIntro(name: string, count: number, minPrice: number | null): string {
+  if (count === 0) return `Aucun modèle de ${name.toLowerCase()} pour le moment. Revenez bientôt, de nouveaux articles arrivent.`;
+  const models = `${count} modèle${count > 1 ? 's' : ''} de ${name.toLowerCase()}`;
+  return minPrice !== null ? `${models}, à partir de ${xof(minPrice)}.` : `${models}.`;
+}
+
+/**
+ * Métadonnées d'une page de catégorie. Une catégorie sans modèle n'est pas indexée (page quasi vide), mais reste
+ * accessible: ce n'est pas une panne, ni une erreur.
+ */
+export function categoryMetadata({ name, count, minPrice, path }: { name: string; count: number; minPrice: number | null; path: string }): Metadata {
+  const title = clip(`${name} à Abidjan — ${SITE.name}`, 65);
+  const description = clip(
+    `${categoryIntro(name, count, minPrice)} Chez ${SITE.name}, à Abidjan: commande en ligne ou sur WhatsApp, livraison à votre adresse.`,
+    160
+  );
+  return { ...pageMetadata({ title, description, path }), ...(count === 0 ? { robots: { index: false, follow: true } } : {}) };
+}
+
+/** Fil d'Ariane pour Google (Accueil › Boutique › Catégorie…). Les adresses sont relatives au site. */
+export function breadcrumbJsonLd(items: Array<{ name: string; path: string }>) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `${SITE.url}${item.path === '/' ? '' : item.path}` })),
+  };
+}

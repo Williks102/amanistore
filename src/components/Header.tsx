@@ -1,6 +1,7 @@
 
 'use client';
 
+import { categoryPath } from '@/lib/category-slug';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -188,7 +189,7 @@ const Header = ({ categories, onToggleSidebar }: HeaderProps) => {
                         {categories.map((category) => (
                             <Link
                                 key={category.id}
-                                href={`/shop?category=${category.id}`}
+                                href={categoryPath(category, categories)}
                                 className="flex min-h-11 items-center text-base text-muted-foreground hover:text-primary"
                                 onClick={() => setMobileMenuOpen(false)}
                             >
@@ -281,14 +282,14 @@ const Header = ({ categories, onToggleSidebar }: HeaderProps) => {
 
               <NavigationMenuItem>
                 <NavigationMenuTrigger 
-                  className={cn('transition-colors hover:text-primary text-muted-foreground', pathname.startsWith('/shop?category=') && 'text-primary')}
+                  className={cn('transition-colors hover:text-primary text-muted-foreground', pathname.startsWith('/categorie') && 'text-primary')}
                 >
                   Catégories
                   </NavigationMenuTrigger>
                 <NavigationMenuContent>
                   <ul className="grid w-[400px] gap-3 p-4 md:w-[500px] md:grid-cols-2 lg:w-[600px] ">
                     {categories.map((category) => (
-                      <ListItem key={category.id} title={category.name} href={`/shop?category=${category.id}`}>
+                      <ListItem key={category.id} title={category.name} href={categoryPath(category, categories)}>
                           Découvrez notre sélection de {category.name.toLowerCase()}
                       </ListItem>
                     ))}

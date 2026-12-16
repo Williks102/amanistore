@@ -23,7 +23,7 @@ const chooseMessage = (name: string): string => {
   return known[key] ? `Choisissez ${known[key]}.` : `Choisissez : ${name}.`;
 };
 
-export function ProductDetail({ shoe }: { shoe: Shoe }) {
+export function ProductDetail({ shoe, category = null }: { shoe: Shoe; category?: { name: string; href: string } | null }) {
   const { addItem, openCheckout } = useCart();
   const { toast } = useToast();
 
@@ -102,10 +102,18 @@ export function ProductDetail({ shoe }: { shoe: Shoe }) {
 
   return (
     <div className="container mx-auto px-4 pb-28 pt-4 md:pb-12 md:pt-8">
-      <nav aria-label="Fil d'Ariane" className="mb-2">
+      <nav aria-label="Fil d'Ariane" className="mb-2 flex flex-wrap items-center gap-x-2">
         <Link href="/shop" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-primary">
           <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Retour à la boutique
         </Link>
+        {category && (
+          <>
+            <span aria-hidden="true" className="text-sm text-muted-foreground">›</span>
+            <Link href={category.href} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
+              {category.name}
+            </Link>
+          </>
+        )}
       </nav>
 
       <div className="grid gap-8 md:grid-cols-2 md:gap-12">
