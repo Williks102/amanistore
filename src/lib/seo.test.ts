@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jsonLdString, organizationJsonLd, pageMetadata } from './seo';
+import { breadcrumbJsonLd, categoryIntro, categoryMetadata, jsonLdString, organizationJsonLd, pageMetadata } from './seo';
 import { SITE } from './site';
 
 describe('pageMetadata', () => {
@@ -48,5 +48,38 @@ describe('jsonLdString', () => {
     const out = jsonLdString({ name: '</script><b>x' });
     expect(out).not.toContain('<');
     expect(JSON.parse(out).name).toBe('</script><b>x');
+  });
+});
+
+describe('pages de catégorie', () => {
+  it('phrase factuelle: nombre de modèles et prix de départ', () => {
+    expect(categoryIntro('Sandales', 12, 25000)).toBe('12 modèles de sandales, à partir de 25\u00a0000\u00a0XOF.');
+    expect(categoryIntro('Mules', 1, 18000)).toMatch(/^1 modèle de mules,/);
+    expect(categoryIntro('Mules', 3, null)).toBe('3 modèles de mules.');
+    expect(categoryIntro('Mules', 0, null)).toMatch(/Aucun modèle de mules/);
+  });
+  it('titre, description et canonique propres à la catégorie', () => {
+    const m = categoryMetadata({ name: 'Sandales', count: 12, minPrice: 25000, path: '/categorie/sandales' });
+    expect(m.title).toBe("Sandales à Abidjan — Amani's");
+    expect(String(m.description)).toBe("12 modèles de sandales, à partir de 25\u00a0000\u00a0XOF. Chez Amani's, à Abidjan: commande en ligne ou sur WhatsApp, livraison à votre adresse.");
+    expect(m.alternates?.canonical).toBe('/categorie/sandales');
+    expect(m.robots).toBeUndefined();
+  });
+  it('longueurs bornées même avec un nom très long', () => {
+    const m = categoryMetadata({ name: 'Catégorie au nom vraiment démesuré '.repeat(4), count: 5, minPrice: 1000, path: '/categorie/x' });
+    expect(String(m.title).length).toBeLessThanOrEqual(65);
+    expect(String(m.description).length).toBeLessThanOrEqual(160);
+  });
+  it('catégorie vide: pas indexée (mais suivie), ce n’est pas une erreur', () => {
+    const m = categoryMetadata({ name: 'Bijoux', count: 0, minPrice: null, path: '/categorie/bijoux' });
+    expect(m.robots).toEqual({ index: false, follow: true });
+  });
+});
+
+describe('breadcrumbJsonLd', () => {
+  it('positions et adresses absolues', () => {
+    const d = breadcrumbJsonLd([{ name: 'Accueil', path: '/' }, { name: 'Boutique', path: '/shop' }, { name: 'Sandales', path: '/categorie/sandales' }]);
+    expect(d['@type']).toBe('BreadcrumbList');
+    expect(d.itemListElement.map((i) => [i.position, i.item])).toEqual([[1, SITE.url], [2, `${SITE.url}/shop`], [3, `${SITE.url}/categorie/sandales`]]);
   });
 });

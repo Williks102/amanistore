@@ -1,6 +1,7 @@
 
 'use client';
 
+import { categoryPath } from '@/lib/category-slug';
 import React, { useState, useEffect } from 'react';
 import { Facebook, Instagram , } from 'lucide-react';
 import type { Category } from '@/lib/types';
@@ -42,7 +43,7 @@ const Footer = () => {
               </li>
               {categories.map((category) => (
                  <li key={category.id}>
-                    <a href={`/shop?category=${category.id}`} className="inline-flex min-h-11 min-w-11 items-center hover:text-primary transition-colors capitalize">
+                    <a href={categoryPath(category, categories)} className="inline-flex min-h-11 min-w-11 items-center hover:text-primary transition-colors capitalize">
                         {category.name}
                     </a>
                  </li>

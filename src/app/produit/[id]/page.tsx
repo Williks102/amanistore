@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ProductPageView } from '@/components/ProductPageView';
-import { fetchShoeById } from '@/lib/firestore-rest';
+import { fetchCollectionStrict, fetchShoeById } from '@/lib/firestore-rest';
+import { categoryPath } from '@/lib/category-slug';
+import { breadcrumbJsonLd } from '@/lib/seo';
+import type { Category } from '@/lib/types';
 import { isListable } from '@/lib/product-validation';
 import { stockSummaryFor } from '@/lib/attributes';
 import { SITE } from '@/lib/site';
@@ -50,10 +53,24 @@ export default async function ProductPage({ params }: Props) {
     },
   };
 
+  // Catégorie du produit (fil d'Ariane et lien vers sa page): facultatif, une panne de lecture ne doit pas empêcher d'afficher le produit.
+  let category: { name: string; href: string } | null = null;
+  let crumbs: unknown = null;
+  try {
+    const categories = await fetchCollectionStrict<Category>('categories');
+    const found = categories.find((c) => c.id === shoe.categoryId);
+    if (found) {
+      const href = categoryPath(found, categories);
+      category = { name: found.name, href };
+      crumbs = breadcrumbJsonLd([{ name: 'Accueil', path: '/' }, { name: 'Boutique', path: '/shop' }, { name: found.name, path: href }, { name: shoe.name, path: `/produit/${id}` }]);
+    }
+  } catch { /* sans fil d'Ariane */ }
+
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-      <ProductPageView shoe={shoe} />
+      {crumbs ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(crumbs).replace(/</g, '\\u003c') }} /> : null}
+      <ProductPageView shoe={shoe} category={category} />
     </>
   );
 }

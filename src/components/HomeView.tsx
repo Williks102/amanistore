@@ -1,5 +1,6 @@
 'use client';
 
+import { categoryPath } from '@/lib/category-slug';
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -73,7 +74,7 @@ export function HomeView({ initial }: { initial: CatalogSnapshot | null }) {
       categories.map((category) => ({
         id: category.id,
         name: category.name,
-        href: `/shop?category=${category.id}`,
+        href: categoryPath(category, categories),
         imageUrl: category.imageUrl || PlaceHolderImages.find((p) => p.id === category.imageId)?.imageUrl,
         count: shoes.filter((shoe) => shoe.categoryId === category.id).length,
       })).filter((tile) => (tile.count ?? 0) > 0), // pas de vignette vers une catégorie vide
